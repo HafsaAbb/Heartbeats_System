@@ -1,0 +1,22 @@
+			Lancer Mosquitto manuellement
+cmd n ADmin:
+Trouver où Mosquitto est installé
+cd "C:\Program Files\mosquitto" 
+
+Lancer mosquito en ADMIN
+.\mosquitto.exe -c mosquitto.conf -v 
+Lancer Mosquitto en mode verbose
+.\mosquitto.exe -v
+
+cdm normal :
+dans un nouveau powershell :
+netstat -an | findstr 1883
+  TCP    0.0.0.0:1883           0.0.0.0:0              LISTENING #il ecoute sur toute les interfaces et non seulement localhost
+
+Trouvez l'IP de votre PC :
+ipconfig
+Carte réseau sans fil Wi-Fi : ipv4 !
+
+publishe simple :
+cd "C:\Program Files\mosquitto"
+.\mosquitto_sub.exe -t heartbeat -v
