@@ -1,0 +1,13 @@
+# Dépendances Python pour le projet Heartbeat IoT
+# Installation: pip install -r requirements.txt
+
+# MQTT
+paho-mqtt==2.1.0
+
+# PostgreSQL
+psycopg2-binary==2.9.9
+
+# Utilitaires (optionnel)
+# matplotlib==3.8.2        # Pour graphiques
+# pandas==2.1.4            # Pour analyse de données
+# flask==3.0.0             # Pour interface web
