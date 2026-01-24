@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Heartbeat Dashboard 💓</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
+    <style>
+        body { 
+            font-family: 'Segoe UI', Arial; 
+            margin: 20px; 
+            background: #f5f5f5;
+        }
+        h2 {
+            color: #333;
+            border-bottom: 3px solid #4CAF50;
+            padding-bottom: 10px;
+        }
+        #stats { 
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        #stats span {
+            margin-right: 20px;
+            font-size: 18px;
+        }
+        .alert { 
+            color: red; 
+            font-weight: bold;
+            font-size: 20px;
+        }
+        #chartContainer {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+<h2>💓 Heartbeat Dashboard - Monitoring en temps réel</h2>
+
+<div id="stats">
+    <span>❤️ Max: <strong id="max">0</strong> BPM</span> |
+    <span>💙 Min: <strong id="min">0</strong> BPM</span> |
+    <span>📊 Moyenne: <strong id="avg">0</strong> BPM</span> |
+    <span id="alert" class="alert"></span>
+</div>
+
+<div id="chartContainer">
+    <canvas id="heartbeatChart"></canvas>
+</div>
+
+<script>
+const ctx = document.getElementById('heartbeatChart').getContext('2d');
+let chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: [],
+        datasets: [{
+            label: 'Battements cardiaques (BPM)',
+            data: [],
+            borderColor: '#4CAF50',
+            backgroundColor: 'rgba(76, 175, 80, 0.1)',
+            borderWidth: 3,
+            fill: true,
+            tension: 0.3,  // Courbe lissée
+            pointRadius: 4,
+            pointBackgroundColor: '#4CAF50'
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        animation: {
+            duration: 500
+        },
+        scales: {
+            x: {
+                type: 'time',
+                time: {
+                    unit: 'second',
+                    displayFormats: {
+                        second: 'HH:mm:ss'
+                    }
+                },
+                title: {
+                    display: true,
+                    text: 'Temps'
+                }
+            },
+            y: {
+                min: 40,
+                max: 200,
+                title: {
+                    display: true,
+                    text: 'BPM'
+                }
+            }
+        },
+        plugins: {
+            legend: {
+                display: true,
+                position: 'top'
+            }
+        }
+    }
+});
+
+// Seuils d'alerte
+let SEUIL_HAUT = 120;
+let SEUIL_BAS = 50;
+
+// Récupérer les données depuis Flask
+async function fetchData() {
+    try {
+        const response = await fetch('/data');
+        const json = await response.json();
+        const data = json.data;
+        const stats = json.stats;
+
+        console.log('📡 Données reçues:', data.length, 'points');  // Debug
+
+        if (data.length === 0) {
+            console.warn('⚠️ Aucune donnée reçue');
+            return;
+        }
+
+        // Mettre à jour Chart.js
+        chart.data.labels = data.map(d => new Date(d.datetime));  // ✅ Convertir en objet Date
+        chart.data.datasets[0].data = data.map(d => d.bpm);
+
+        // Changer la couleur si seuil dépassé
+        const dernierBpm = data[data.length - 1].bpm;
+        if (dernierBpm > stats.seuil_haut || dernierBpm < stats.seuil_bas) {
+            chart.data.datasets[0].borderColor = '#f44336';  // Rouge
+            chart.data.datasets[0].backgroundColor = 'rgba(244, 67, 54, 0.1)';
+        } else {
+            chart.data.datasets[0].borderColor = '#4CAF50';  // Vert
+            chart.data.datasets[0].backgroundColor = 'rgba(76, 175, 80, 0.1)';
+        }
+
+        chart.update();
+
+        // Mettre à jour les stats
+        document.getElementById('max').textContent = stats.max;
+        document.getElementById('min').textContent = stats.min;
+        document.getElementById('avg').textContent = stats.avg;
+
+        // Alertes texte
+        if (dernierBpm > stats.seuil_haut) {
+            document.getElementById('alert').textContent = `⚠️ BPM trop élevé: ${dernierBpm}!`;
+        } else if (dernierBpm < stats.seuil_bas) {
+            document.getElementById('alert').textContent = `⚠️ BPM trop bas: ${dernierBpm}!`;
+        } else {
+            document.getElementById('alert').textContent = "✅ Normal";
+            document.getElementById('alert').style.color = "green";
+        }
+
+    } catch (error) {
+        console.error('❌ Erreur lors du fetch:', error);
+    }
+}
+
+// Rafraîchissement toutes les secondes
+setInterval(fetchData, 1000);
+fetchData();  // ✅ Premier appel immédiat
+</script>
+
+</body>
+</html>

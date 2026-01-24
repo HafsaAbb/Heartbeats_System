@@ -20,3 +20,138 @@ Carte réseau sans fil Wi-Fi : ipv4 !
 publishe simple :
 cd "C:\Program Files\mosquitto"
 .\mosquitto_sub.exe -t heartbeat -v
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+import machine
+from neopixel import NeoPixel
+from umqtt.simple import MQTTClient
+from wifi import connect
+from time import sleep
+from machine import Pin, I2C
+
+print("=== Démarrage du système de détection cardiaque ===")
+
+# Configuration de la LED RGB NeoPixel
+pin = machine.Pin(8, machine.Pin.OUT)
+np = NeoPixel(pin, 1)
+# Allume la LED rouge pour signaler le démarrage
+np[0] = (16, 0, 0)
+np.write()
+
+# ========================================
+# Configurations : Wifi, IP du broker MQTT, topic, adresse du grove 
+# ========================================
+WIFI_SSID = "iPhone lalla Hafsa"     
+WIFI_PASSWORD = "sunbulking"
+MQTT_SERVER = "172.20.10.3"
+MQTT_TOPIC = "heartbeat"
+CAPTEUR_ADRESSE_I2C = 80 
+
+# ========================================
+# Connexion WiFi
+# ========================================
+print(f"Connexion au WiFi '{WIFI_SSID}'...")
+np[0] = (16, 8, 0)  # LED Orange = Connexion WiFi
+np.write()
+
+try:
+    connect(WIFI_SSID, WIFI_PASSWORD)
+    print("✓ WiFi connecté avec succès")
+except Exception as e:
+    print(f"✗ Erreur WiFi: {e}")
+    np[0] = (16, 0, 0)  # Rouge = Erreur
+    np.write()
+    raise
+
+# ========================================
+# Connexion MQTT
+# ========================================
+print(f"Connexion au broker MQTT {MQTT_SERVER}...")
+np[0] = (16, 16, 0)  # LED Jaune = Connexion MQTT
+np.write()
+
+try:
+    client = MQTTClient("esp32_heartbeat", MQTT_SERVER)
+    client.connect()
+    print("✓ MQTT connecté avec succès")
+except Exception as e:
+    print(f"✗ Erreur MQTT: {e}")
+    print("Vérifiez que Mosquitto est démarré sur votre machine")
+    np[0] = (16, 0, 0)  # Rouge = Erreur
+    np.write()
+    raise
+
+# ========================================
+# Initialisation du capteur I2C
+# ========================================
+print("Initialisation du capteur Grove...")
+i2c = I2C(0, scl=Pin(7), sda=Pin(6))
+capteurs_detectes = i2c.scan()
+print(f"Capteurs I2C détectés: {capteurs_detectes}")
+
+if CAPTEUR_ADRESSE_I2C not in capteurs_detectes:
+    print(f"⚠️ ATTENTION: Capteur {CAPTEUR_ADRESSE_I2C} non détecté!")
+    print("Vérifiez les connexions I2C (SCL=GPIO7, SDA=GPIO6)")
+else:
+    print(f"✓ Capteur Grove détecté à l'adresse {CAPTEUR_ADRESSE_I2C}")
+
+# LED Verte = Tout OK
+np[0] = (0, 16, 0)
+np.write()
+
+print("\n=== Début de la lecture des battements cardiaques ===")
+print("Appuyez sur Ctrl+C pour arrêter\n")
+
+# ========================================
+# Boucle principale de lecture
+# ========================================
+compteur = 0
+
+try:
+    while True:
+        try:
+            # Lecture du capteur
+            data = i2c.readfrom(CAPTEUR_ADRESSE_I2C, 1)
+            valeur = int.from_bytes(data, 'big')
+            
+            # Affichage local
+            compteur += 1
+            print(f"[{compteur}] Battement cardiaque: {valeur}")
+            
+            # Envoi MQTT
+            client.publish(MQTT_TOPIC.encode(), str(valeur).encode())
+            
+            # Clignotement LED pour indiquer l'activité
+            if compteur % 2 == 0:
+                np[0] = (0, 16, 0)  # Vert
+            else:
+                np[0] = (0, 8, 0)   # Vert faible
+            np.write()
+            
+            sleep(1)  # Lecture toutes les secondes
+            
+        except OSError as e:
+            print(f"Erreur de lecture I2C: {e}")
+            np[0] = (16, 8, 0)  # Orange = Avertissement
+            np.write()
+            sleep(1)
+            
+except KeyboardInterrupt:
+    print("\n\n=== Arrêt du programme ===")
+    np[0] = (0, 0, 0)  # Éteindre la LED
+    np.write()
+    client.disconnect()
+    print("Déconnexion propre effectuée")
+
